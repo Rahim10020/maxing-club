@@ -1,1 +1,6 @@
-- voila ce
+voila ce que je veux faire:
+  - J'ai mis des icones et des illustrations dans public/ Je veux que tu les utilises partout ou c'est necessaire dans l'application
+    les icones ont des noms expressifs donc tu peux t'en sortir.
+  - Je plus voir Modifier Aura. On va plutot mettre des icones - et + dans les cartes qui affichent les membres 
+    et selon celui sur lequel on clique, on peut enlever l'aura a la personne en question ou soit lui ajouter de l'aura.
+  - au lieu de ajouter un ami faut plutot mettre ajouter un nouveau membre.
