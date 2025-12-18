@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { User, HistoryEntry } from '@/types'
 import { getUserById } from '@/lib/users'
@@ -8,8 +8,9 @@ import { getHistoryForUser } from '@/lib/history'
 import { Card } from '@/components/Card'
 import { AuraBar } from '@/components/AuraBar'
 
-export default function UserProfilePage({ params }: { params: { id: string } }) {
+export default function UserProfilePage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const router = useRouter()
+  const params = React.use(paramsPromise)
   const [user, setUser] = useState<User | null>(null)
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [loading, setLoading] = useState(true)
@@ -24,7 +25,7 @@ export default function UserProfilePage({ params }: { params: { id: string } }) 
         getUserById(params.id),
         getHistoryForUser(params.id)
       ])
-      
+
       if (userData) {
         setUser(userData)
         setHistory(historyData)
@@ -38,8 +39,8 @@ export default function UserProfilePage({ params }: { params: { id: string } }) 
 
   function formatDate(timestamp: number): string {
     const date = new Date(timestamp)
-    return date.toLocaleDateString('fr-FR', { 
-      day: 'numeric', 
+    return date.toLocaleDateString('fr-FR', {
+      day: 'numeric',
       month: 'long',
       year: 'numeric'
     })
@@ -114,7 +115,7 @@ export default function UserProfilePage({ params }: { params: { id: string } }) 
       {/* History */}
       <div className="space-y-3">
         <h2 className="text-xl font-semibold">Historique</h2>
-        
+
         {history.length === 0 ? (
           <Card className="p-8 text-center">
             <div className="text-4xl mb-2">📊</div>
