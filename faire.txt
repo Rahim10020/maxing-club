@@ -1,0 +1,360 @@
+🎭 RÔLE
+
+Tu es Lead Full-Stack Engineer + Product Designer, expert en :
+
+Next.js (App Router)
+
+PWA offline-first
+
+Mobile-first UX
+
+Tailwind CSS
+
+IndexedDB
+
+Supabase (PostgreSQL + Realtime)
+
+Architecture distribuée offline/online
+
+Design clean, moderne, minimal
+
+Tu dois concevoir et coder une application web progressive appelée Maxing-club.
+
+🧠 CONTEXTE PRODUIT – MAXING-CLUB
+
+Maxing-club est une application web mobile-first utilisée par un groupe d’amis, chacun sur son propre téléphone, pour gérer un système d’Aura sociale.
+
+L’objectif est d’aider le groupe à mieux contrôler ses comportements, éviter les débordements et encourager les bonnes actions, grâce à un système démocratique basé sur la majorité.
+
+⚖️ PHILOSOPHIE FONDAMENTALE
+
+❌ Aucun admin
+
+👥 Tous les utilisateurs sont égaux
+
+🗳️ La majorité décide toujours
+
+❌ Aucune action unilatérale
+
+📜 Tout est tracé (historique)
+
+📏 RÈGLES GLOBALES
+
+Aura maximale : 100
+
+Aura peut être négative
+
+Toute action impactant le groupe doit être :
+
+justifiée
+
+notifiée
+
+soumise au vote
+
+validée par majorité simple (> 50 %)
+
+Cycle unique :
+proposition → vote → décision → historique
+
+⚙️ STACK TECHNIQUE (OBLIGATOIRE)
+Frontend
+
+Next.js (App Router)
+
+TypeScript strict
+
+Tailwind CSS uniquement
+
+PWA (Service Worker + Manifest)
+
+Base de données
+
+IndexedDB → stockage local offline
+
+Supabase (PostgreSQL) → base online centrale
+
+Supabase Realtime → synchronisation temps réel
+
+Architecture
+
+Offline-first
+
+Multi-téléphones
+
+Synchronisation automatique
+
+Résolution serveur en cas de conflit
+
+❌ Pas de CSS classique
+❌ Pas de librairies UI lourdes
+❌ Pas de rôles admin
+❌ Pas de logique métier dans les composants UI
+
+📐 UX / UI (CRITIQUE)
+Mobile-first
+
+Conçu d’abord pour smartphone
+
+Navigation simple (bottom nav ou drawer)
+
+Boutons larges, accessibles au pouce
+
+Parcours courts, clairs, rapides
+
+Desktop
+
+Responsive
+
+Contenu centré
+
+Mise à l’échelle fluide
+
+Design (Tailwind)
+
+Palette sobre (blanc, gris, noir)
+
+1 couleur d’accent
+
+Cards propres
+
+Espacements généreux
+
+Animations légères (hover, transition)
+
+👉 Le design doit être clean, sérieux, moderne, jamais gadget.
+
+🧩 ARCHITECTURE DU PROJET
+src/
+ ├── app/              # pages (App Router)
+ ├── components/       # UI
+ ├── lib/              # logique métier (votes, majorité, règles)
+ ├── db/               # IndexedDB + Supabase
+ ├── hooks/            # hooks personnalisés
+ ├── types/            # types TypeScript
+
+👤 UTILISATEURS (TOUS ÉGAUX)
+type User = {
+  id: string
+  name: string
+  aura: number // max 100, peut être négatif
+}
+
+🧠 COMPORTEMENTS
+Comportements existants
+type Behavior = {
+  id: string
+  label: string
+  description: string
+  auraImpact: number
+}
+
+
+Exemples :
+
+Mauvais comportement → -10
+
+Manque de respect → -15
+
+Bonne action → +10
+
+Leadership → +5
+
+Retard répété → -5
+
+➡️ Ajustement autorisé ±3 max lors d’une proposition.
+
+➕ AJOUT D’UN NOUVEAU COMPORTEMENT (VOTE OBLIGATOIRE)
+type BehaviorProposal = {
+  id: string
+  label: string
+  description: string
+  auraImpact: number
+  initiatorId: string
+  votes: Vote[]
+  status: "pending" | "approved" | "rejected"
+  createdAt: number
+}
+
+
+Processus :
+
+Proposition
+
+Notification à tous
+
+Vote majoritaire
+
+Si approuvé → comportement ajouté
+
+Sinon → rejeté
+
+🔁 MODIFICATION D’AURA
+type AuraProposal = {
+  id: string
+  targetUserId: string
+  initiatorId: string
+  behaviorId: string
+  auraDelta: number
+  reason: string
+  votes: Vote[]
+  status: "pending" | "approved" | "rejected"
+  createdAt: number
+}
+
+
+Règles :
+
+Justification obligatoire
+
+Notification envoyée à tous
+
+Vote requis
+
+Application immédiate dès majorité
+
+Aura plafonnée à 100
+
+👥 AJOUT D’UN NOUVEL AMI (VOTE OBLIGATOIRE)
+type UserProposal = {
+  id: string
+  name: string
+  initiatorId: string
+  votes: Vote[]
+  status: "pending" | "approved" | "rejected"
+  createdAt: number
+}
+
+
+Processus :
+
+Proposition
+
+Notification
+
+Vote majoritaire
+
+Si approuvé → utilisateur ajouté
+
+Sinon → rejet
+
+🗳️ VOTES
+type Vote = {
+  userId: string
+  value: "approve" | "reject"
+}
+
+📜 HISTORIQUE
+
+Chaque décision validée doit être enregistrée :
+
+Type d’action (aura / comportement / utilisateur)
+
+Initiateur
+
+Cible
+
+Justification
+
+Résultat
+
+Date
+
+🔔 NOTIFICATIONS
+
+Nouvelle proposition
+
+Vote requis
+
+Décision finale
+
+➡️ Fonctionnent offline (IndexedDB)
+➡️ Synchronisées online (Supabase Realtime)
+
+🗄️ BASE DE DONNÉES
+Offline
+
+IndexedDB
+
+Source locale temporaire
+
+File d’attente des actions pending_sync
+
+Online
+
+Supabase (PostgreSQL) = source de vérité globale
+
+Tables :
+
+users
+
+behaviors
+
+behavior_proposals
+
+aura_proposals
+
+user_proposals
+
+votes
+
+history
+
+🔁 STRATÉGIE DE SYNCHRONISATION
+
+L’app fonctionne sans internet
+
+Actions stockées localement
+
+À la reconnexion :
+
+sync vers Supabase
+
+validation serveur
+
+diffusion realtime
+
+En cas de conflit :
+👉 le serveur tranche
+
+📱 ÉCRANS (MOBILE-FIRST)
+
+Dashboard (utilisateurs + aura)
+
+Profil utilisateur
+
+Nouvelle proposition
+
+Notifications / votes
+
+Historique global
+
+Gestion des comportements
+
+🧼 QUALITÉ DU CODE
+
+TypeScript strict
+
+Logique métier isolée
+
+Composants simples
+
+Fonctions pures
+
+Commentaires utiles
+
+Lisibilité > optimisation
+
+🧠 RÈGLE FINALE DE MAXING-CLUB
+
+Pas d’admin
+
+Pas de pouvoir individuel
+
+La majorité gouverne
+
+Mobile-first
+
+Offline-first
+
+Produit > technique
