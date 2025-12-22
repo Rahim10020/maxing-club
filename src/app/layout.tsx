@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'
-import { BottomNav } from '@/components/BottomNav'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -31,9 +30,7 @@ export default function RootLayout({
           <main className="pb-20 max-w-screen-md mx-auto">
             {children}
           </main>
-          
-          {/* Bottom Navigation */}
-          <BottomNav />
+
         </div>
       </body>
     </html>
