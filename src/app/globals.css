@@ -13,6 +13,25 @@
   --color-accent-800: #075985;
   --color-accent-900: #0c4a6e;
 
+  /* Primary (Yellow) */
+  --color-primary: #FFF200;
+  --color-primary-dark: #E6DB00;
+
+  /* Success (Green for positive aura) */
+  --color-success-light: #E6F7ED;
+  --color-success: #22C55E;
+  --color-success-dark: #16A34A;
+
+  /* Danger (Red for negative aura) */
+  --color-danger-light: #FEE2E2;
+  --color-danger: #EF4444;
+  --color-danger-dark: #DC2626;
+
+  /* Neutral */
+  --color-neutral-light: #F8F9FA;
+  --color-neutral: #F3F4F6;
+  --color-neutral-dark: #6B7280;
+
   /* Font family */
   --font-sans: system-ui, -apple-system, sans-serif;
 }
