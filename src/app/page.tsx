@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
-import { UserCard, BottomNav } from '@/components/ui'
+import { UserCard, BottomNav, OfflineIndicator } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
 import { useLeaderboard } from '@/hooks/useProfiles'
 import { usePendingVotesCount } from '@/hooks/usePendingVotesCount'
@@ -190,6 +190,9 @@ export default function HomePage() {
 
             {/* Navigation bottom */}
             <BottomNav />
+
+            {/* Indicateur offline/sync */}
+            <OfflineIndicator />
         </div>
     )
 }

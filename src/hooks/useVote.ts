@@ -2,6 +2,8 @@
 
 import { useState, useCallback } from 'react'
 import { voteOnProposal, hasUserVoted } from '@/lib/supabase/queries'
+import { addPendingVote } from '@/lib/idb/queue'
+import { isOnline } from '@/lib/idb/db'
 
 /**
  * Hook pour gérer le vote sur une proposition
@@ -43,24 +45,42 @@ export function useVote(proposalId: string, userId: string | null | undefined) {
         setError(null)
 
         try {
-            const result = await voteOnProposal(proposalId, userId, voteFor)
+            // Vérifier si on est en ligne
+            if (isOnline()) {
+                // Mode en ligne - vote direct
+                const result = await voteOnProposal(proposalId, userId, voteFor)
 
-            if (result.success) {
+                if (result.success) {
+                    setHasVoted(true)
+
+                    // Message de succès
+                    if (result.resolved) {
+                        return {
+                            success: true,
+                            message: result.status === 'accepted'
+                                ? '✅ Vote enregistré ! Proposition acceptée !'
+                                : '❌ Vote enregistré. Proposition rejetée.'
+                        }
+                    } else {
+                        return {
+                            success: true,
+                            message: '✅ Vote enregistré !'
+                        }
+                    }
+                }
+            } else {
+                // Mode hors ligne - sauvegarde dans IndexedDB
+                await addPendingVote({
+                    proposal_id: proposalId,
+                    voter_id: userId,
+                    vote: voteFor
+                })
+
                 setHasVoted(true)
 
-                // Message de succès
-                if (result.resolved) {
-                    return {
-                        success: true,
-                        message: result.status === 'accepted'
-                            ? '✅ Vote enregistré ! Proposition acceptée !'
-                            : '❌ Vote enregistré. Proposition rejetée.'
-                    }
-                } else {
-                    return {
-                        success: true,
-                        message: '✅ Vote enregistré !'
-                    }
+                return {
+                    success: true,
+                    message: '📦 Vote enregistré localement. Il sera synchronisé à la reconnexion.'
                 }
             }
 
