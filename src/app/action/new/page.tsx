@@ -11,6 +11,8 @@ import {
 } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
 import { getProfiles, createProposal } from '@/lib/supabase/queries'
+import { addPendingProposal } from '@/lib/idb/queue'
+import { isOnline } from '@/lib/idb/db'
 import type { Profile } from '@/types/supabase'
 
 export default function NewProposalPage() {
@@ -88,28 +90,30 @@ export default function NewProposalPage() {
         setIsSubmitting(true)
 
         try {
-            if (isAuraType) {
-                // Créer une proposition de changement d'aura
-                await createProposal({
-                    type: 'aura_change',
+            const proposalData = {
+                type: isAuraType ? ('aura_change' as const) : ('new_rule' as const),
+                proposer_id: user.id,
+                justification: justification.trim(),
+                ...(isAuraType ? {
                     target_user_id: targetMember,
-                    proposer_id: user.id,
-                    aura_change: auraValue,
-                    justification: justification.trim()
-                })
-            } else {
-                // Créer une proposition de nouvelle règle
-                await createProposal({
-                    type: 'new_rule',
-                    proposer_id: user.id,
+                    aura_change: auraValue
+                } : {
                     new_rule_name: ruleTitle.trim(),
-                    new_rule_value: auraValue,
-                    justification: justification.trim()
+                    new_rule_value: auraValue
                 })
             }
 
-            // Succès - afficher un message et rediriger
-            alert('✅ Proposition soumise au vote !')
+            // Vérifier si on est en ligne
+            if (isOnline()) {
+                // Mode en ligne - envoi direct à Supabase
+                await createProposal(proposalData)
+                alert('✅ Proposition soumise au vote !')
+            } else {
+                // Mode hors ligne - sauvegarde dans IndexedDB
+                await addPendingProposal(proposalData)
+                alert('📦 Proposition enregistrée localement. Elle sera synchronisée à la reconnexion.')
+            }
+
             router.push('/notifications')
         } catch (error) {
             console.error('Erreur lors de la création de la proposition:', error)
@@ -284,7 +288,9 @@ export default function NewProposalPage() {
                         <p>
                             <span className="font-semibold">Cible:</span>{' '}
                             <span className="text-gray-700">
-                                {targetMember ? memberOptions.find(m => m.value === targetMember)?.label : '—'}
+                                {targetMember
+                                    ? memberOptions.find(o => o.value === targetMember)?.label ?? '—'
+                                    : '—'}
                             </span>
                         </p>
                         {isAuraType && (

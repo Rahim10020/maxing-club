@@ -6,11 +6,12 @@ import Image from 'next/image'
 import {
     TextInput,
     ImpactToggle,
-    SliderInput,
-    PrimaryButton
+    SliderInput
 } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
 import { createProposal } from '@/lib/supabase/queries'
+import { addPendingProposal } from '@/lib/idb/queue'
+import { isOnline } from '@/lib/idb/db'
 
 export default function NewRulePage() {
     const router = useRouter()
@@ -74,17 +75,25 @@ export default function NewRulePage() {
         setIsSubmitting(true)
 
         try {
-            // Créer une proposition de nouvelle règle
-            await createProposal({
-                type: 'new_rule',
+            const proposalData = {
+                type: 'new_rule' as const,
                 proposer_id: user.id,
                 new_rule_name: ruleName.trim(),
                 new_rule_value: points,
                 justification: `Proposition de nouvelle règle : ${ruleName.trim()}`
-            })
+            }
 
-            // Succès
-            alert('✅ Règle soumise au vote !')
+            // Vérifier si on est en ligne
+            if (isOnline()) {
+                // Mode en ligne - envoi direct à Supabase
+                await createProposal(proposalData)
+                alert('✅ Règle soumise au vote !')
+            } else {
+                // Mode hors ligne - sauvegarde dans IndexedDB
+                await addPendingProposal(proposalData)
+                alert('📦 Règle enregistrée localement. Elle sera synchronisée à la reconnexion.')
+            }
+
             router.push('/notifications')
         } catch (error) {
             console.error('Erreur lors de la création de la règle:', error)
