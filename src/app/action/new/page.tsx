@@ -1,30 +1,21 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import {
     ToggleTabs,
     SelectDropdown,
     SliderInput,
-    PrimaryButton,
     TextInput
 } from '@/components/ui'
-
-// Données mockées - Liste des membres
-const mockMembers = [
-    { value: 'thomas', label: 'Thomas' },
-    { value: 'rodrigue', label: 'Rodrigue' },
-    { value: 'djato', label: 'Djato' },
-    { value: 'alex', label: 'Alex' },
-    { value: 'marie', label: 'Marie' },
-    { value: 'sarah', label: 'Sarah' },
-    { value: 'lucas', label: 'Lucas' },
-    { value: 'emma', label: 'Emma' }
-]
+import { useAuth } from '@/hooks/useAuth'
+import { getProfiles, createProposal } from '@/lib/supabase/queries'
+import type { Profile } from '@/types/supabase'
 
 export default function NewProposalPage() {
     const router = useRouter()
+    const { user } = useAuth()
 
     // État du formulaire
     const [activeTab, setActiveTab] = useState(0) // 0 = Modifier Aura, 1 = + Règle
@@ -34,60 +25,108 @@ export default function NewProposalPage() {
     const [ruleTitle, setRuleTitle] = useState('')
     const [isSubmitting, setIsSubmitting] = useState(false)
 
+    // Liste des membres (vraies données)
+    const [members, setMembers] = useState<Profile[]>([])
+    const [loadingMembers, setLoadingMembers] = useState(true)
+
+    // Charger la liste des membres
+    useEffect(() => {
+        const fetchMembers = async () => {
+            try {
+                const profiles = await getProfiles()
+                // Filtrer l'utilisateur actuel de la liste
+                const otherMembers = profiles.filter(p => p.id !== user?.id)
+                setMembers(otherMembers)
+            } catch (error) {
+                console.error('Erreur lors du chargement des membres:', error)
+            } finally {
+                setLoadingMembers(false)
+            }
+        }
+
+        fetchMembers()
+    }, [user?.id])
+
     const isAuraType = activeTab === 0
-    const proposalType = isAuraType ? 'aura' : 'rule'
 
     const handleClose = () => {
         router.back()
     }
 
     const handleSubmit = async () => {
+        if (!user) {
+            alert('Vous devez être connecté pour créer une proposition')
+            return
+        }
+
         // Validation basique
-        if (!targetMember) {
-            alert('Veuillez sélectionner un membre')
-            return
+        if (isAuraType) {
+            if (!targetMember) {
+                alert('Veuillez sélectionner un membre')
+                return
+            }
+            if (auraValue === 0) {
+                alert('La valeur d\'aura ne peut pas être zéro')
+                return
+            }
+        } else {
+            if (!ruleTitle.trim()) {
+                alert('Veuillez entrer un titre pour la règle')
+                return
+            }
+            if (auraValue === 0) {
+                alert('La valeur de la règle ne peut pas être zéro')
+                return
+            }
         }
 
-        if (isAuraType && auraValue === 0) {
-            alert('La valeur d\'aura ne peut pas être 0')
-            return
-        }
-
-        if (!isAuraType && !ruleTitle.trim()) {
-            alert('Veuillez entrer un titre pour la règle')
-            return
-        }
-
-        if (!justification.trim()) {
-            alert('Veuillez donner une justification')
+        if (!justification.trim() || justification.length < 10) {
+            alert('La justification doit contenir au moins 10 caractères')
             return
         }
 
         setIsSubmitting(true)
 
-        // Données à soumettre
-        const proposalData = {
-            type: proposalType,
-            targetMember,
-            ...(isAuraType ? { auraChange: auraValue } : { ruleTitle }),
-            justification,
-            timestamp: new Date().toISOString(),
-            status: 'pending'
-        }
+        try {
+            if (isAuraType) {
+                // Créer une proposition de changement d'aura
+                await createProposal({
+                    type: 'aura_change',
+                    target_user_id: targetMember,
+                    proposer_id: user.id,
+                    aura_change: auraValue,
+                    justification: justification.trim()
+                })
+            } else {
+                // Créer une proposition de nouvelle règle
+                await createProposal({
+                    type: 'new_rule',
+                    proposer_id: user.id,
+                    new_rule_name: ruleTitle.trim(),
+                    new_rule_value: auraValue,
+                    justification: justification.trim()
+                })
+            }
 
-        // Pour l'instant : console.log (plus tard : IndexedDB + Supabase)
-        console.log('Nouvelle proposition:', proposalData)
-
-        // Simuler un délai d'envoi
-        setTimeout(() => {
+            // Succès - afficher un message et rediriger
+            alert('✅ Proposition soumise au vote !')
+            router.push('/notifications')
+        } catch (error) {
+            console.error('Erreur lors de la création de la proposition:', error)
+            alert('❌ Erreur lors de la création de la proposition')
+        } finally {
             setIsSubmitting(false)
-            alert('Proposition soumise au vote !')
-            router.push('/')
-        }, 1000)
+        }
     }
 
     const canSubmit = targetMember && justification.trim() &&
         (isAuraType ? auraValue !== 0 : ruleTitle.trim())
+
+    // Convertir les profils en options pour le dropdown
+    const memberOptions = members.map(m => ({
+        value: m.id,
+        label: m.username
+    }))
 
     return (
         <div className="min-h-screen bg-[#F5F5DC] pb-24">
@@ -132,12 +171,16 @@ export default function NewProposalPage() {
                     <label className="block text-sm font-semibold text-gray-700">
                         À qui est-ce destiné ?
                     </label>
-                    <SelectDropdown
-                        options={mockMembers}
-                        value={targetMember}
-                        onChange={setTargetMember}
-                        placeholder="Sélectionner un membre"
-                    />
+                    {loadingMembers ? (
+                        <div className="h-[52px] bg-gray-200 rounded-xl animate-pulse" />
+                    ) : (
+                        <SelectDropdown
+                            options={memberOptions}
+                            value={targetMember}
+                            onChange={setTargetMember}
+                            placeholder="Sélectionner un membre"
+                        />
+                    )}
                 </div>
 
                 {/* Section Ajustements (pour Aura) ou Titre (pour Règle) */}
@@ -241,7 +284,7 @@ export default function NewProposalPage() {
                         <p>
                             <span className="font-semibold">Cible:</span>{' '}
                             <span className="text-gray-700">
-                                {targetMember ? mockMembers.find(m => m.value === targetMember)?.label : '—'}
+                                {targetMember ? memberOptions.find(m => m.value === targetMember)?.label : '—'}
                             </span>
                         </p>
                         {isAuraType && (

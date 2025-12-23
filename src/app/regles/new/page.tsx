@@ -9,9 +9,12 @@ import {
     SliderInput,
     PrimaryButton
 } from '@/components/ui'
+import { useAuth } from '@/hooks/useAuth'
+import { createProposal } from '@/lib/supabase/queries'
 
 export default function NewRulePage() {
     const router = useRouter()
+    const { user } = useAuth()
 
     // État du formulaire
     const [ruleName, setRuleName] = useState('')
@@ -47,9 +50,19 @@ export default function NewRulePage() {
     }
 
     const handleSubmit = async () => {
+        if (!user) {
+            alert('Vous devez être connecté pour créer une règle')
+            return
+        }
+
         // Validation basique
         if (!ruleName.trim()) {
             alert('Veuillez entrer un nom pour la règle')
+            return
+        }
+
+        if (ruleName.trim().length < 5) {
+            alert('Le nom de la règle doit contenir au moins 5 caractères')
             return
         }
 
@@ -60,25 +73,25 @@ export default function NewRulePage() {
 
         setIsSubmitting(true)
 
-        // Données de la règle
-        const ruleData = {
-            ruleName: ruleName.trim(),
-            impact,
-            points,
-            type: 'rule',
-            timestamp: new Date().toISOString(),
-            status: 'pending'
-        }
+        try {
+            // Créer une proposition de nouvelle règle
+            await createProposal({
+                type: 'new_rule',
+                proposer_id: user.id,
+                new_rule_name: ruleName.trim(),
+                new_rule_value: points,
+                justification: `Proposition de nouvelle règle : ${ruleName.trim()}`
+            })
 
-        // Pour l'instant : console.log (plus tard : IndexedDB + Supabase)
-        console.log('Nouvelle règle proposée:', ruleData)
-
-        // Simuler un délai d'envoi
-        setTimeout(() => {
+            // Succès
+            alert('✅ Règle soumise au vote !')
+            router.push('/notifications')
+        } catch (error) {
+            console.error('Erreur lors de la création de la règle:', error)
+            alert('❌ Erreur lors de la création de la règle')
+        } finally {
             setIsSubmitting(false)
-            alert('Règle soumise au vote !')
-            router.push('/regles')
-        }, 1000)
+        }
     }
 
     const canSubmit = ruleName.trim() && points !== 0

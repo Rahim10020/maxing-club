@@ -311,6 +311,186 @@ export async function deleteVote(proposalId: string, userId: string): Promise<vo
 }
 
 /**
+ * Voter sur une proposition et résoudre automatiquement si prêt
+ */
+export async function voteOnProposal(
+    proposalId: string,
+    userId: string,
+    vote: boolean
+): Promise<{ success: boolean; resolved?: boolean; status?: string }> {
+    try {
+        // 1. Vérifier que la proposition est toujours en pending
+        const proposal = await getProposal(proposalId)
+        if (!proposal) {
+            throw new Error('Proposition introuvable')
+        }
+
+        if (proposal.status !== 'pending') {
+            throw new Error('Cette proposition a déjà été résolue')
+        }
+
+        // 2. Vérifier que l'utilisateur n'a pas déjà voté
+        const hasVoted = await hasUserVoted(proposalId, userId)
+        if (hasVoted) {
+            throw new Error('Vous avez déjà voté pour cette proposition')
+        }
+
+        // 3. Créer le vote
+        await createVote(proposalId, userId, vote)
+
+        // 4. Tenter de résoudre la proposition
+        const resolved = await resolveProposalIfReady(proposalId)
+
+        return {
+            success: true,
+            resolved: resolved.wasResolved,
+            status: resolved.status
+        }
+    } catch (error) {
+        console.error('Erreur lors du vote:', error)
+        throw error
+    }
+}
+
+/**
+ * Résoudre une proposition si tous les votes sont arrivés
+ */
+export async function resolveProposalIfReady(
+    proposalId: string
+): Promise<{ wasResolved: boolean; status?: 'accepted' | 'rejected' }> {
+    try {
+        // 1. Récupérer la proposition
+        const { data: proposal, error: propError } = await supabase
+            .from('proposals')
+            .select('*')
+            .eq('id', proposalId)
+            .eq('status', 'pending')
+            .single()
+
+        if (propError || !proposal) {
+            console.log('Proposition non trouvée ou déjà résolue')
+            return { wasResolved: false }
+        }
+
+        // 2. Compter le nombre total de membres
+        const { count: totalMembers, error: countError } = await supabase
+            .from('profiles')
+            .select('*', { count: 'exact', head: true })
+
+        if (countError || !totalMembers) {
+            console.error('Erreur lors du comptage des membres:', countError)
+            return { wasResolved: false }
+        }
+
+        // 3. Compter les votes
+        const { data: votes, error: votesError } = await supabase
+            .from('votes')
+            .select('vote')
+            .eq('proposal_id', proposalId)
+
+        if (votesError) {
+            console.error('Erreur lors du comptage des votes:', votesError)
+            return { wasResolved: false }
+        }
+
+        const votesFor = votes?.filter(v => v.vote === true).length || 0
+        const votesAgainst = votes?.filter(v => v.vote === false).length || 0
+        const totalVotes = votes?.length || 0
+
+        // Le proposeur ne peut pas voter, donc on compte (totalMembers - 1)
+        const eligibleVoters = totalMembers - 1
+
+        console.log(`Votes: ${votesFor}/${totalVotes} (${eligibleVoters} votants possibles)`)
+
+        // 4. Vérifier si tous les membres ont voté
+        if (totalVotes < eligibleVoters) {
+            console.log('Pas encore tous les votes')
+            return { wasResolved: false }
+        }
+
+        // 5. Déterminer le résultat (majorité simple > 50%)
+        const isAccepted = votesFor > (totalVotes / 2)
+        const newStatus = isAccepted ? 'accepted' : 'rejected'
+
+        console.log(`Proposition ${newStatus}:`, { votesFor, votesAgainst, totalVotes })
+
+        // 6. Mettre à jour le statut de la proposition
+        const { error: updateError } = await supabase
+            .from('proposals')
+            .update({
+                status: newStatus,
+                resolved_at: new Date().toISOString()
+            })
+            .eq('id', proposalId)
+
+        if (updateError) {
+            console.error('Erreur lors de la mise à jour du statut:', updateError)
+            return { wasResolved: false }
+        }
+
+        // 7. Si acceptée, appliquer les changements
+        if (isAccepted) {
+            if (proposal.type === 'aura_change' && proposal.target_user_id && proposal.aura_change) {
+                // Mettre à jour l'aura
+                const { data: targetProfile, error: targetProfileError } = await supabase
+                    .from('profiles')
+                    .select('aura_general, aura_mensuelle')
+                    .eq('id', proposal.target_user_id)
+                    .single()
+
+                if (targetProfileError || !targetProfile) {
+                    console.error('Erreur lors de la récupération du profil cible:', targetProfileError)
+                } else {
+                    const { error: auraError } = await supabase
+                        .from('profiles')
+                        .update({
+                            aura_general: (targetProfile.aura_general ?? 0) + proposal.aura_change,
+                            aura_mensuelle: (targetProfile.aura_mensuelle ?? 0) + proposal.aura_change
+                        })
+                        .eq('id', proposal.target_user_id)
+
+                    if (auraError) {
+                        console.error('Erreur lors de la mise à jour de l\'aura:', auraError)
+                    } else {
+                        // Ajouter à l'historique
+                        await supabase
+                            .from('aura_history')
+                            .insert({
+                                user_id: proposal.target_user_id,
+                                change_value: proposal.aura_change,
+                                reason: proposal.justification,
+                                proposal_id: proposalId
+                            })
+                    }
+                }
+            } else if (proposal.type === 'new_rule' && proposal.new_rule_name && proposal.new_rule_value) {
+                // Créer la nouvelle règle
+                const category = proposal.new_rule_value > 0 ? 'popular' : 'sanction'
+
+                const { error: ruleError } = await supabase
+                    .from('rules')
+                    .insert({
+                        name: proposal.new_rule_name,
+                        aura_value: proposal.new_rule_value,
+                        category,
+                        is_active: true,
+                        created_by: proposal.proposer_id
+                    })
+
+                if (ruleError) {
+                    console.error('Erreur lors de la création de la règle:', ruleError)
+                }
+            }
+        }
+
+        return { wasResolved: true, status: newStatus }
+    } catch (error) {
+        console.error('Erreur lors de la résolution:', error)
+        return { wasResolved: false }
+    }
+}
+
+/**
  * Créer une proposition
  */
 export async function createProposal(proposal: {
