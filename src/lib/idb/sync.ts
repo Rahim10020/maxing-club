@@ -15,6 +15,12 @@ import {
 } from './queue'
 import { createProposal, voteOnProposal } from '../supabase/queries'
 
+function getErrorMessage(err: unknown, fallback: string) {
+    if (err instanceof Error) return err.message
+    if (typeof err === 'string') return err
+    return fallback
+}
+
 /**
  * Résultat de la synchronisation
  */
@@ -56,11 +62,11 @@ async function syncProposal(proposal: PendingProposal): Promise<void> {
         // Succès - supprimer de la file
         await clearPendingProposal(proposal.id)
         console.log('✅ Proposition synchronisée:', proposal.id)
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('❌ Erreur sync proposition:', error)
 
         // Marquer comme échouée
-        const errorMessage = error.message || 'Erreur inconnue'
+        const errorMessage = getErrorMessage(error, 'Erreur inconnue')
         await markProposalFailed(proposal.id, errorMessage)
 
         // Retry si moins de 3 tentatives
@@ -88,11 +94,11 @@ async function syncVote(vote: PendingVote): Promise<void> {
         // Succès - supprimer de la file
         await clearPendingVote(vote.id)
         console.log('✅ Vote synchronisé:', vote.id)
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('❌ Erreur sync vote:', error)
 
         // Gérer les erreurs spécifiques
-        const errorMessage = error.message || 'Erreur inconnue'
+        const errorMessage = getErrorMessage(error, 'Erreur inconnue')
 
         // Si double vote ou proposition résolue, supprimer de la file
         if (
@@ -148,9 +154,9 @@ export async function syncQueue(): Promise<SyncResult> {
             try {
                 await syncProposal(proposal)
                 result.synced.proposals++
-            } catch (error: any) {
+            } catch (error: unknown) {
                 result.failed.proposals++
-                result.errors.push(`Proposition ${proposal.id}: ${error.message}`)
+                result.errors.push(`Proposition ${proposal.id}: ${getErrorMessage(error, 'Erreur inconnue')}`)
             }
         }
 
@@ -162,9 +168,9 @@ export async function syncQueue(): Promise<SyncResult> {
             try {
                 await syncVote(vote)
                 result.synced.votes++
-            } catch (error: any) {
+            } catch (error: unknown) {
                 result.failed.votes++
-                result.errors.push(`Vote ${vote.id}: ${error.message}`)
+                result.errors.push(`Vote ${vote.id}: ${getErrorMessage(error, 'Erreur inconnue')}`)
             }
         }
 
@@ -173,7 +179,7 @@ export async function syncQueue(): Promise<SyncResult> {
         const totalFailed = result.failed.proposals + result.failed.votes
 
         if (totalSynced > 0) {
-            console.log(`✅ Synchronisation terminée: ${totalSynced} élément(s) synchronisé(s)`)
+            console.log(`✅ Synchronisation terminée: ${totalSynced} élément(s) synchronisé(s)`) 
         }
 
         if (totalFailed > 0) {
@@ -182,12 +188,12 @@ export async function syncQueue(): Promise<SyncResult> {
         }
 
         return result
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('❌ Erreur critique lors de la synchronisation:', error)
         return {
             ...result,
             success: false,
-            errors: [...result.errors, `Erreur critique: ${error.message}`]
+            errors: [...result.errors, `Erreur critique: ${getErrorMessage(error, 'Erreur inconnue')}`]
         }
     }
 }

@@ -19,6 +19,13 @@ interface ProposalCardProps {
     onVote?: (vote: 'for' | 'against') => void
 }
 
+const WAVEFORM_HEIGHTS = [
+    28, 46, 70, 55, 34,
+    62, 80, 48, 30, 58,
+    72, 44, 26, 52, 78,
+    60, 36, 50, 74, 42
+]
+
 export default function ProposalCard({
     avatarUrl,
     username,
@@ -83,13 +90,12 @@ export default function ProposalCard({
                         className="opacity-60"
                     />
                     <div className="flex-1 flex items-center justify-center gap-0.5 h-8">
-                        {/* Waveform simple */}
-                        {[...Array(20)].map((_, i) => (
+                        {WAVEFORM_HEIGHTS.map((h, i) => (
                             <div
                                 key={i}
                                 className="w-1 bg-gray-400 rounded-full"
                                 style={{
-                                    height: `${Math.random() * 100}%`,
+                                    height: `${h}%`,
                                     minHeight: '20%'
                                 }}
                             />
@@ -120,8 +126,10 @@ export default function ProposalCard({
                         height={20}
                         className={status === 'accepted' ? 'text-[#22C55E]' : 'text-[#EF4444]'}
                     />
-                    <span className={`text-sm font-semibold ${status === 'accepted' ? 'text-[#22C55E]' : 'text-[#EF4444]'
-                        }`}>
+                    <span
+                        className={`text-sm font-semibold ${status === 'accepted' ? 'text-[#22C55E]' : 'text-[#EF4444]'
+                            }`}
+                    >
                         {status === 'accepted' ? 'Accepté' : 'Refusé'}
                     </span>
                 </div>

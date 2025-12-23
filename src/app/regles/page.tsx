@@ -4,98 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { RuleCard, BottomNav } from '@/components/ui'
-
-// Type pour les règles
-interface Rule {
-    id: number
-    text: string
-    auraValue: number
-    category: 'popular' | 'sanction'
-}
-
-// Mock data - Règles du club
-const mockRules: Rule[] = [
-    // Règles populaires (positives)
-    {
-        id: 1,
-        text: 'Cuisiner pour le groupe',
-        auraValue: 12,
-        category: 'popular'
-    },
-    {
-        id: 2,
-        text: 'Organiser une sortie groupe',
-        auraValue: 15,
-        category: 'popular'
-    },
-    {
-        id: 3,
-        text: 'Aider un membre en difficulté',
-        auraValue: 10,
-        category: 'popular'
-    },
-    {
-        id: 4,
-        text: 'Chanter pour le groupe',
-        auraValue: 2,
-        category: 'popular'
-    },
-    {
-        id: 5,
-        text: 'Partager ses connaissances',
-        auraValue: 8,
-        category: 'popular'
-    },
-    {
-        id: 6,
-        text: 'Faire rire tout le monde',
-        auraValue: 5,
-        category: 'popular'
-    },
-    // Sanctions (négatives)
-    {
-        id: 7,
-        text: 'Danser en public',
-        auraValue: -12,
-        category: 'sanction'
-    },
-    {
-        id: 8,
-        text: 'Parler mal français',
-        auraValue: -6,
-        category: 'sanction'
-    },
-    {
-        id: 9,
-        text: 'Courir en traversant la route',
-        auraValue: -72,
-        category: 'sanction'
-    },
-    {
-        id: 10,
-        text: 'Arriver en retard sans prévenir',
-        auraValue: -8,
-        category: 'sanction'
-    },
-    {
-        id: 11,
-        text: 'Oublier un anniversaire',
-        auraValue: -15,
-        category: 'sanction'
-    },
-    {
-        id: 12,
-        text: 'Ne pas respecter les horaires',
-        auraValue: -10,
-        category: 'sanction'
-    },
-    {
-        id: 13,
-        text: 'Utiliser son téléphone pendant les repas',
-        auraValue: -5,
-        category: 'sanction'
-    }
-]
+import { useRules } from '@/hooks/useProposalsAndRules'
 
 type FilterType = 'all' | 'positive' | 'negative'
 
@@ -103,25 +12,20 @@ export default function ReglesPage() {
     const router = useRouter()
     const [activeFilter, setActiveFilter] = useState<FilterType>('all')
 
-    // Filtrer les règles selon le filtre actif
-    const getFilteredRules = () => {
-        if (activeFilter === 'positive') {
-            return mockRules.filter(rule => rule.auraValue > 0)
-        } else if (activeFilter === 'negative') {
-            return mockRules.filter(rule => rule.auraValue < 0)
-        }
-        return mockRules
-    }
+    const { rules, loading, error } = useRules()
 
-    const filteredRules = getFilteredRules()
+    const positiveCount = rules.filter(r => r.aura_value > 0).length
+    const negativeCount = rules.filter(r => r.aura_value < 0).length
+
+    const filteredRules = rules.filter(rule => {
+        if (activeFilter === 'positive') return rule.aura_value > 0
+        if (activeFilter === 'negative') return rule.aura_value < 0
+        return true
+    })
 
     // Séparer les règles par catégorie (seulement pour "Tous")
     const popularRules = filteredRules.filter(rule => rule.category === 'popular')
     const sanctionRules = filteredRules.filter(rule => rule.category === 'sanction')
-
-    // Compter les règles par type
-    const positiveCount = mockRules.filter(r => r.auraValue > 0).length
-    const negativeCount = mockRules.filter(r => r.auraValue < 0).length
 
     const handleNewRule = () => {
         router.push('/regles/new')
@@ -210,71 +114,93 @@ export default function ReglesPage() {
                 {/* Message informatif */}
                 <div className="bg-white/50 rounded-xl p-3 text-center border border-gray-200">
                     <p className="text-sm text-gray-600">
-                        {activeFilter === 'all' && `📋 ${mockRules.length} règles au total`}
+                        {activeFilter === 'all' && `📋 ${rules.length} règles au total`}
                         {activeFilter === 'positive' && `✨ ${positiveCount} actions positives`}
                         {activeFilter === 'negative' && `⚠️ ${negativeCount} sanctions`}
                     </p>
                 </div>
 
-                {/* Affichage selon le filtre */}
-                {activeFilter === 'all' ? (
-                    // Vue "Tous" avec sections séparées
-                    <div className="space-y-8">
-                        {/* Section POPULAIRES */}
-                        {popularRules.length > 0 && (
-                            <section className="space-y-4">
-                                <h2 className="text-xs font-bold text-gray-500 uppercase tracking-wide px-2">
-                                    Populaires
-                                </h2>
-                                <div className="space-y-3">
-                                    {popularRules.map((rule) => (
-                                        <RuleCard
-                                            key={rule.id}
-                                            text={rule.text}
-                                            auraValue={rule.auraValue}
-                                        />
-                                    ))}
-                                </div>
-                            </section>
-                        )}
-
-                        {/* Section SANCTIONS */}
-                        {sanctionRules.length > 0 && (
-                            <section className="space-y-4">
-                                <h2 className="text-xs font-bold text-gray-500 uppercase tracking-wide px-2">
-                                    Sanctions
-                                </h2>
-                                <div className="space-y-3">
-                                    {sanctionRules.map((rule) => (
-                                        <RuleCard
-                                            key={rule.id}
-                                            text={rule.text}
-                                            auraValue={rule.auraValue}
-                                        />
-                                    ))}
-                                </div>
-                            </section>
-                        )}
+                {/* États loading/error */}
+                {loading ? (
+                    <div className="space-y-3">
+                        {[...Array(6)].map((_, i) => (
+                            <div key={i} className="h-20 bg-gray-200 rounded-xl animate-pulse" />
+                        ))}
+                    </div>
+                ) : error ? (
+                    <div className="bg-[#FEE2E2] rounded-xl p-6 text-center border border-[#EF4444]">
+                        <p className="text-[#DC2626] font-semibold mb-2">Erreur de chargement</p>
+                        <p className="text-sm text-gray-600">{error}</p>
                     </div>
                 ) : (
-                    // Vue filtrée (Positifs ou Négatifs) sans sections
-                    <div className="space-y-3">
-                        {filteredRules.length > 0 ? (
-                            filteredRules.map((rule) => (
-                                <RuleCard
-                                    key={rule.id}
-                                    text={rule.text}
-                                    auraValue={rule.auraValue}
-                                />
-                            ))
+                    /* Affichage selon le filtre */
+                    <>
+                        {activeFilter === 'all' ? (
+                            // Vue "Tous" avec sections séparées
+                            <div className="space-y-8">
+                                {/* Section POPULAIRES */}
+                                {popularRules.length > 0 && (
+                                    <section className="space-y-4">
+                                        <h2 className="text-xs font-bold text-gray-500 uppercase tracking-wide px-2">
+                                            Populaires
+                                        </h2>
+                                        <div className="space-y-3">
+                                            {popularRules.map((rule) => (
+                                                <RuleCard
+                                                    key={rule.id}
+                                                    text={rule.name}
+                                                    auraValue={rule.aura_value}
+                                                />
+                                            ))}
+                                        </div>
+                                    </section>
+                                )}
+
+                                {/* Section SANCTIONS */}
+                                {sanctionRules.length > 0 && (
+                                    <section className="space-y-4">
+                                        <h2 className="text-xs font-bold text-gray-500 uppercase tracking-wide px-2">
+                                            Sanctions
+                                        </h2>
+                                        <div className="space-y-3">
+                                            {sanctionRules.map((rule) => (
+                                                <RuleCard
+                                                    key={rule.id}
+                                                    text={rule.name}
+                                                    auraValue={rule.aura_value}
+                                                />
+                                            ))}
+                                        </div>
+                                    </section>
+                                )}
+
+                                {rules.length === 0 && (
+                                    <div className="bg-white/50 rounded-xl p-12 text-center">
+                                        <p className="text-gray-500">Aucune règle pour le moment</p>
+                                    </div>
+                                )}
+                            </div>
                         ) : (
-                            <div className="bg-white/50 rounded-xl p-12 text-center">
-                                <p className="text-gray-500">
-                                    Aucune règle dans cette catégorie
-                                </p>
+                            // Vue filtrée (Positifs ou Négatifs) sans sections
+                            <div className="space-y-3">
+                                {filteredRules.length > 0 ? (
+                                    filteredRules.map((rule) => (
+                                        <RuleCard
+                                            key={rule.id}
+                                            text={rule.name}
+                                            auraValue={rule.aura_value}
+                                        />
+                                    ))
+                                ) : (
+                                    <div className="bg-white/50 rounded-xl p-12 text-center">
+                                        <p className="text-gray-500">
+                                            Aucune règle dans cette catégorie
+                                        </p>
+                                    </div>
+                                )}
                             </div>
                         )}
-                    </div>
+                    </>
                 )}
 
                 {/* Légende */}

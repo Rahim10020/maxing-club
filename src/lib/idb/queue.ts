@@ -1,4 +1,4 @@
-import { getDB, generateUUID, isOnline } from './db'
+import { getDB, generateUUID } from './db'
 
 /**
  * Interface pour une proposition en attente

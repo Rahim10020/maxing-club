@@ -1,179 +1,125 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
-import { ToggleTabs, ProposalCard, BottomNav } from '@/components/ui'
+import { ProposalCard, BottomNav } from '@/components/ui'
+import { getAuraHistory } from '@/lib/supabase/queries'
+import { useRealtimeTable } from '@/hooks/useRealtime'
 
-// Types pour les filtres
 type FilterType = 'all' | 'positive' | 'negative'
 
-// Mock data - Historique complet groupé par période
-const historyData = [
-    {
-        period: 'Tout à l\'heure',
-        entries: [
-            {
-                id: 1,
-                avatarUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=200',
-                username: 'Djato',
-                timestamp: 'il y a 30 min',
-                type: 'aura' as const,
-                auraChange: 12,
-                justification: 'Excellente présentation du projet devant le client',
-                votesFor: 5,
-                votesTotal: 5,
-                status: 'accepted' as const,
-                showVoteButtons: false,
-                hasAudio: true,
-                proposer: 'Thomas'
-            },
-            {
-                id: 2,
-                avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200',
-                username: 'Rodrigue',
-                timestamp: 'il y a 1h',
-                type: 'aura' as const,
-                auraChange: 8,
-                justification: 'A aidé à résoudre un problème technique urgent',
-                votesFor: 4,
-                votesTotal: 5,
-                status: 'accepted' as const,
-                showVoteButtons: false,
-                hasAudio: false,
-                proposer: 'Alex'
-            }
-        ]
-    },
-    {
-        period: 'Hier, à 14h10',
-        entries: [
-            {
-                id: 3,
-                avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200',
-                username: 'Thomas',
-                timestamp: 'Hier à 14:10',
-                type: 'aura' as const,
-                auraChange: -7,
-                justification: 'Retard sans prévenir à la réunion importante',
-                votesFor: 4,
-                votesTotal: 5,
-                status: 'accepted' as const,
-                showVoteButtons: false,
-                hasAudio: false,
-                proposer: 'Sarah'
-            },
-            {
-                id: 4,
-                avatarUrl: 'https://images.unsplash.com/photo-1519345182560-3f2917c472ef?w=200',
-                username: 'Marie',
-                timestamp: 'Hier à 10:25',
-                type: 'aura' as const,
-                auraChange: 15,
-                justification: 'Organisation parfaite de l\'événement d\'équipe',
-                votesFor: 5,
-                votesTotal: 5,
-                status: 'accepted' as const,
-                showVoteButtons: false,
-                hasAudio: true,
-                proposer: 'Djato'
-            }
-        ]
-    },
-    {
-        period: 'Vendredi, à 10h20',
-        entries: [
-            {
-                id: 5,
-                avatarUrl: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200',
-                username: 'Alex',
-                timestamp: 'Vendredi à 10:20',
-                type: 'aura' as const,
-                auraChange: 22,
-                justification: 'Dépassement des objectifs du trimestre et mentorat des nouveaux',
-                votesFor: 5,
-                votesTotal: 5,
-                status: 'accepted' as const,
-                showVoteButtons: false,
-                hasAudio: true,
-                proposer: 'Thomas'
-            }
-        ]
-    },
-    {
-        period: 'Jeudi dernier',
-        entries: [
-            {
-                id: 6,
-                avatarUrl: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=200',
-                username: 'Sarah',
-                timestamp: 'Jeudi à 16:45',
-                type: 'aura' as const,
-                auraChange: -5,
-                justification: 'Manque de communication sur les délais',
-                votesFor: 3,
-                votesTotal: 5,
-                status: 'accepted' as const,
-                showVoteButtons: false,
-                hasAudio: false,
-                proposer: 'Marie'
-            },
-            {
-                id: 7,
-                avatarUrl: 'https://images.unsplash.com/photo-1463453091185-61582044d556?w=200',
-                username: 'Lucas',
-                timestamp: 'Jeudi à 09:15',
-                type: 'aura' as const,
-                auraChange: 18,
-                justification: 'Initiative brillante qui a amélioré le workflow de toute l\'équipe',
-                votesFor: 5,
-                votesTotal: 5,
-                status: 'accepted' as const,
-                showVoteButtons: false,
-                hasAudio: false,
-                proposer: 'Alex'
-            }
-        ]
-    }
-]
+function formatTimestamp(isoDate: string): string {
+    const date = new Date(isoDate)
+    const now = new Date()
+    const diffMs = now.getTime() - date.getTime()
+    const diffMins = Math.floor(diffMs / 60000)
+    const diffHours = Math.floor(diffMs / 3600000)
+    const diffDays = Math.floor(diffMs / 86400000)
+
+    if (diffMins < 60) return `il y a ${diffMins}min`
+    if (diffHours < 24) return `il y a ${diffHours}h`
+    if (diffDays === 1) return 'hier'
+    if (diffDays < 7) return `il y a ${diffDays}j`
+    return date.toLocaleDateString('fr-FR')
+}
+
+function periodLabel(isoDate: string): string {
+    const date = new Date(isoDate)
+    const now = new Date()
+
+    const isSameDay = date.getFullYear() === now.getFullYear()
+        && date.getMonth() === now.getMonth()
+        && date.getDate() === now.getDate()
+
+    if (isSameDay) return "Aujourd'hui"
+
+    const yesterday = new Date(now)
+    yesterday.setDate(now.getDate() - 1)
+
+    const isYesterday = date.getFullYear() === yesterday.getFullYear()
+        && date.getMonth() === yesterday.getMonth()
+        && date.getDate() === yesterday.getDate()
+
+    if (isYesterday) return 'Hier'
+
+    return date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+}
 
 export default function HistoryPage() {
     const [activeFilter, setActiveFilter] = useState<FilterType>('all')
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState<string | null>(null)
+    const [items, setItems] = useState<Array<{
+        id: string
+        avatarUrl: string
+        username: string
+        createdAt: string
+        auraChange: number
+        reason: string
+    }>>([])
 
-    // Filtrer les données selon le filtre actif
-    const getFilteredData = () => {
-        if (activeFilter === 'all') {
-            return historyData
+    const fetchHistory = useCallback(async () => {
+        try {
+            setLoading(true)
+            const data = await getAuraHistory()
+            setItems(
+                data.map((h) => ({
+                    id: h.id,
+                    avatarUrl: h.avatar_url || '/icons/user.svg',
+                    username: h.username,
+                    createdAt: h.created_at,
+                    auraChange: h.change_value,
+                    reason: h.reason
+                }))
+            )
+            setError(null)
+        } catch (e) {
+            console.error(e)
+            setError("Impossible de charger l'historique")
+        } finally {
+            setLoading(false)
         }
+    }, [])
 
-        return historyData.map(period => ({
-            ...period,
-            entries: period.entries.filter(entry => {
-                if (activeFilter === 'positive') {
-                    return entry.auraChange && entry.auraChange > 0
-                } else if (activeFilter === 'negative') {
-                    return entry.auraChange && entry.auraChange < 0
-                }
-                return true
-            })
-        })).filter(period => period.entries.length > 0)
-    }
+    useEffect(() => {
+        fetchHistory()
+    }, [fetchHistory])
 
-    const filteredData = getFilteredData()
+    // Rafraîchir en temps réel quand aura_history change
+    useRealtimeTable('aura_history', () => {
+        fetchHistory()
+    })
 
-    // Compter les actions par type
-    const getCounts = () => {
+    const counts = useMemo(() => {
         let positive = 0
         let negative = 0
-        historyData.forEach(period => {
-            period.entries.forEach(entry => {
-                if (entry.auraChange && entry.auraChange > 0) positive++
-                if (entry.auraChange && entry.auraChange < 0) negative++
-            })
-        })
-        return { positive, negative, total: positive + negative }
-    }
 
-    const counts = getCounts()
+        items.forEach((entry) => {
+            if (entry.auraChange > 0) positive++
+            if (entry.auraChange < 0) negative++
+        })
+
+        return { positive, negative, total: positive + negative }
+    }, [items])
+
+    const filtered = useMemo(() => {
+        if (activeFilter === 'all') return items
+        if (activeFilter === 'positive') return items.filter(e => e.auraChange > 0)
+        if (activeFilter === 'negative') return items.filter(e => e.auraChange < 0)
+        return items
+    }, [items, activeFilter])
+
+    const grouped = useMemo(() => {
+        const map = new Map<string, typeof filtered>()
+        for (const entry of filtered) {
+            const label = periodLabel(entry.createdAt)
+            const existing = map.get(label)
+            if (existing) existing.push(entry)
+            else map.set(label, [entry])
+        }
+
+        return Array.from(map.entries()).map(([period, entries]) => ({ period, entries }))
+    }, [filtered])
 
     return (
         <div className="min-h-screen bg-[#F5F5DC] pb-20">
@@ -186,7 +132,7 @@ export default function HistoryPage() {
                             Le registre de la vérité
                         </h1>
                         <p className="text-sm text-gray-600">
-                            Suivez chaque changement d'aura en temps réel
+                            Suivez chaque changement d&apos;aura en temps réel
                         </p>
                     </div>
 
@@ -276,11 +222,22 @@ export default function HistoryPage() {
                     </div>
                 </div>
 
-                {/* Liste groupée par période */}
-                {filteredData.length > 0 ? (
+                {/* États */}
+                {loading ? (
+                    <div className="space-y-4">
+                        {[...Array(4)].map((_, i) => (
+                            <div key={i} className="h-40 bg-gray-200 rounded-xl animate-pulse" />
+                        ))}
+                    </div>
+                ) : error ? (
+                    <div className="bg-[#FEE2E2] rounded-xl p-6 text-center border border-[#EF4444]">
+                        <p className="text-[#DC2626] font-semibold mb-2">Erreur de chargement</p>
+                        <p className="text-sm text-gray-600">{error}</p>
+                    </div>
+                ) : grouped.length > 0 ? (
                     <div className="space-y-8">
-                        {filteredData.map((periodData, periodIndex) => (
-                            <div key={periodIndex} className="space-y-4">
+                        {grouped.map((periodData) => (
+                            <div key={periodData.period} className="space-y-4">
                                 {/* Header de période */}
                                 <div className="flex items-center gap-3">
                                     <div className="h-px flex-1 bg-gray-300" />
@@ -297,16 +254,15 @@ export default function HistoryPage() {
                                             key={entry.id}
                                             avatarUrl={entry.avatarUrl}
                                             username={entry.username}
-                                            timestamp={entry.timestamp}
-                                            type={entry.type}
+                                            timestamp={formatTimestamp(entry.createdAt)}
+                                            type="aura"
                                             auraChange={entry.auraChange}
-                                            justification={entry.justification}
-                                            votesFor={entry.votesFor}
-                                            votesTotal={entry.votesTotal}
-                                            status={entry.status}
-                                            showVoteButtons={entry.showVoteButtons}
-                                            hasAudio={entry.hasAudio}
-                                            proposer={entry.proposer}
+                                            justification={entry.reason}
+                                            votesFor={0}
+                                            votesTotal={0}
+                                            status="accepted"
+                                            showVoteButtons={false}
+                                            hasAudio={false}
                                         />
                                     ))}
                                 </div>
@@ -322,7 +278,7 @@ export default function HistoryPage() {
                 )}
 
                 {/* Message de fin */}
-                {filteredData.length > 0 && (
+                {!loading && !error && grouped.length > 0 && (
                     <div className="text-center text-xs text-gray-500 pb-4">
                         <p>📖 Fin du registre</p>
                     </div>

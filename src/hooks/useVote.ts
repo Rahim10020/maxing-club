@@ -5,9 +5,15 @@ import { voteOnProposal, hasUserVoted } from '@/lib/supabase/queries'
 import { addPendingVote } from '@/lib/idb/queue'
 import { isOnline } from '@/lib/idb/db'
 
+function getErrorMessage(err: unknown, fallback: string) {
+    if (err instanceof Error) return err.message
+    if (typeof err === 'string') return err
+    return fallback
+}
+
 /**
  * Hook pour gérer le vote sur une proposition
- * 
+ *
  * @param proposalId - ID de la proposition
  * @param userId - ID de l'utilisateur votant
  * @returns Fonction de vote + états
@@ -61,11 +67,11 @@ export function useVote(proposalId: string, userId: string | null | undefined) {
                                 ? '✅ Vote enregistré ! Proposition acceptée !'
                                 : '❌ Vote enregistré. Proposition rejetée.'
                         }
-                    } else {
-                        return {
-                            success: true,
-                            message: '✅ Vote enregistré !'
-                        }
+                    }
+
+                    return {
+                        success: true,
+                        message: '✅ Vote enregistré !'
                     }
                 }
             } else {
@@ -85,8 +91,8 @@ export function useVote(proposalId: string, userId: string | null | undefined) {
             }
 
             return { success: false }
-        } catch (err: any) {
-            const errorMessage = err.message || 'Erreur lors du vote'
+        } catch (err: unknown) {
+            const errorMessage = getErrorMessage(err, 'Erreur lors du vote')
             setError(errorMessage)
             console.error('Erreur de vote:', err)
 

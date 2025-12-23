@@ -90,7 +90,7 @@ export default function ClassementPage() {
                             <UserCard
                                 key={entry.id}
                                 rank={entry.rank}
-                                avatarUrl={entry.avatar_url || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200'}
+                                avatarUrl={entry.avatar_url || '/icons/user.svg'}
                                 username={entry.username}
                                 description={entry.description || 'Membre du club'}
                                 aura={type === 'monthly' ? entry.aura_mensuelle : entry.aura_general}

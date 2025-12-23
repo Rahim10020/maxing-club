@@ -15,19 +15,16 @@ interface OfflineSyncState {
     error: string | null
 }
 
+function getErrorMessage(err: unknown, fallback: string) {
+    if (err instanceof Error) return err.message
+    if (typeof err === 'string') return err
+    return fallback
+}
+
 /**
  * Hook pour gérer l'état de synchronisation offline
- * 
+ *
  * @returns État et fonctions de synchronisation
- * 
- * @example
- * ```tsx
- * const { isOnline, isSyncing, pendingCount, sync } = useOfflineSync()
- * 
- * {!isOnline && (
- *   <div>📴 Mode hors ligne - {pendingCount} en attente</div>
- * )}
- * ```
  */
 export function useOfflineSync() {
     const [state, setState] = useState<OfflineSyncState>({
@@ -79,11 +76,11 @@ export function useOfflineSync() {
 
             // Mettre à jour le compteur
             await updatePendingCount()
-        } catch (error: any) {
+        } catch (error: unknown) {
             setState(prev => ({
                 ...prev,
                 isSyncing: false,
-                error: error.message || 'Erreur de synchronisation'
+                error: getErrorMessage(error, 'Erreur de synchronisation')
             }))
         }
     }, [updatePendingCount])

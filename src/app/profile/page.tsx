@@ -1,34 +1,94 @@
 'use client'
 
+import { useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { AuraBadge, BottomNav } from '@/components/ui'
+import { useAuth } from '@/hooks/useAuth'
+import { getProfileStats, getUserGeneralRank } from '@/lib/supabase/queries'
 
-// Mock data - Profil utilisateur
-const mockUserProfile = {
-    id: 'thomas-123',
-    avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400',
-    username: 'Thomas',
-    title: 'The Charismatic boy',
-    bio: `Passionné de développement et d'entrepreneuriat, je crois au pouvoir de la communauté et du travail d'équipe. 
-  
-Toujours à la recherche de nouveaux défis et d'opportunités de croissance personnelle. Le Maxing Club représente pour moi l'excellence collective et l'amélioration continue.
-
-"Success is not final, failure is not fatal: it is the courage to continue that counts." - Winston Churchill`,
-    objective: `Mon objectif est de devenir un leader inspirant qui aide les autres à atteindre leur plein potentiel. Je veux construire des projets qui ont un impact positif sur la vie des gens.`,
-    aura: -50,
-    stats: {
-        totalActions: 42,
-        positiveActions: 28,
-        negativeActions: 14,
-        rulesCreated: 5,
-        votesParticipated: 38
-    },
-    joinedDate: 'Janvier 2024',
-    rank: 1
+function formatJoinedDate(isoDate: string | undefined) {
+    if (!isoDate) return null
+    const date = new Date(isoDate)
+    const text = date.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+    return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 export default function ProfilePage() {
+    const { user, profile, loading: authLoading } = useAuth()
+
+    const [stats, setStats] = useState({
+        totalActions: 0,
+        positiveActions: 0,
+        negativeActions: 0,
+        rulesCreated: 0,
+        votesParticipated: 0
+    })
+    const [rank, setRank] = useState<number | null>(null)
+    const [loadingExtra, setLoadingExtra] = useState(false)
+
+    useEffect(() => {
+        const run = async () => {
+            if (!user?.id) return
+            setLoadingExtra(true)
+            try {
+                const [statsResult, rankResult] = await Promise.all([
+                    getProfileStats(user.id),
+                    getUserGeneralRank(user.id)
+                ])
+                setStats(statsResult)
+                setRank(rankResult)
+            } finally {
+                setLoadingExtra(false)
+            }
+        }
+
+        run()
+    }, [user?.id])
+
+    const avatarUrl = useMemo(() => {
+        return profile?.avatar_url || '/icons/user.svg'
+    }, [profile?.avatar_url])
+
+    const username = profile?.username || 'Membre'
+    const title = profile?.description || null
+    const bio = profile?.bio || null
+    const objective = profile?.objectif || null
+
+    const auraValue = profile?.aura_general ?? 0
+    const joinedDate = formatJoinedDate(profile?.created_at)
+
+    if (authLoading) {
+        return (
+            <div className="min-h-screen bg-[#F5F5DC] pb-20">
+                <div className="flex items-center justify-center h-[calc(100vh-5rem)]">
+                    <div className="flex flex-col items-center gap-4">
+                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#FFF200]" />
+                        <p className="text-gray-600 text-sm">Chargement...</p>
+                    </div>
+                </div>
+            </div>
+        )
+    }
+
+    if (!user) {
+        return (
+            <div className="min-h-screen bg-[#F5F5DC] pb-20">
+                <main className="max-w-screen-md mx-auto px-4 py-10">
+                    <div className="bg-white rounded-xl p-6 border border-gray-200 text-center space-y-3">
+                        <p className="text-gray-700 font-semibold">Vous n&apos;êtes pas connecté.</p>
+                        <Link href="/login" className="inline-block">
+                            <button className="h-12 px-6 bg-[#FFF200] text-black font-bold rounded-xl shadow-sm hover:bg-[#E6DB00] transition-all duration-200 active:scale-95">
+                                Se connecter
+                            </button>
+                        </Link>
+                    </div>
+                </main>
+                <BottomNav />
+            </div>
+        )
+    }
+
     return (
         <div className="min-h-screen bg-[#F5F5DC] pb-20">
             {/* Gradient background header */}
@@ -42,8 +102,8 @@ export default function ProfilePage() {
                     <div className="relative">
                         <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white shadow-lg bg-gray-200">
                             <Image
-                                src={mockUserProfile.avatarUrl}
-                                alt={mockUserProfile.username}
+                                src={avatarUrl}
+                                alt={username}
                                 width={128}
                                 height={128}
                                 className="w-full h-full object-cover"
@@ -51,9 +111,9 @@ export default function ProfilePage() {
                         </div>
 
                         {/* Badge de rang */}
-                        {mockUserProfile.rank && (
+                        {rank && (
                             <div className="absolute -bottom-2 -right-2 w-10 h-10 bg-[#FFF200] rounded-full flex items-center justify-center shadow-md border-2 border-white">
-                                <span className="text-black text-sm font-bold">#{mockUserProfile.rank}</span>
+                                <span className="text-black text-sm font-bold">#{rank}</span>
                             </div>
                         )}
                     </div>
@@ -61,16 +121,18 @@ export default function ProfilePage() {
                     {/* Pseudo et titre */}
                     <div className="space-y-1">
                         <h1 className="text-3xl font-bold text-black">
-                            {mockUserProfile.username}
+                            {username}
                         </h1>
-                        <p className="text-gray-600 italic">
-                            {mockUserProfile.title}
-                        </p>
+                        {title && (
+                            <p className="text-gray-600 italic">
+                                {title}
+                            </p>
+                        )}
                     </div>
 
                     {/* AuraBadge grand */}
                     <div className="py-2">
-                        <AuraBadge value={mockUserProfile.aura} size="large" />
+                        <AuraBadge value={auraValue} size="large" />
                     </div>
 
                     {/* Bouton modifier profil */}
@@ -86,45 +148,53 @@ export default function ProfilePage() {
                             <span>Modifier le profil</span>
                         </button>
                     </Link>
+
+                    {loadingExtra && (
+                        <p className="text-xs text-gray-500">Mise à jour des statistiques…</p>
+                    )}
                 </div>
 
                 {/* Statistiques rapides */}
                 <div className="grid grid-cols-3 gap-3 mb-8">
                     <div className="bg-white rounded-xl p-4 text-center shadow-sm border border-gray-100">
-                        <div className="text-2xl font-bold text-black">{mockUserProfile.stats.totalActions}</div>
+                        <div className="text-2xl font-bold text-black">{stats.totalActions}</div>
                         <div className="text-xs text-gray-500 mt-1">Actions</div>
                     </div>
                     <div className="bg-white rounded-xl p-4 text-center shadow-sm border border-gray-100">
-                        <div className="text-2xl font-bold text-[#22C55E]">{mockUserProfile.stats.positiveActions}</div>
+                        <div className="text-2xl font-bold text-[#22C55E]">{stats.positiveActions}</div>
                         <div className="text-xs text-gray-500 mt-1">Positives</div>
                     </div>
                     <div className="bg-white rounded-xl p-4 text-center shadow-sm border border-gray-100">
-                        <div className="text-2xl font-bold text-[#EF4444]">{mockUserProfile.stats.negativeActions}</div>
+                        <div className="text-2xl font-bold text-[#EF4444]">{stats.negativeActions}</div>
                         <div className="text-xs text-gray-500 mt-1">Négatives</div>
                     </div>
                 </div>
 
                 {/* Section Bio */}
-                <section className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 mb-4 space-y-3">
-                    <div className="flex items-center gap-2">
-                        <div className="w-1 h-6 bg-[#FFF200] rounded-full" />
-                        <h2 className="text-lg font-bold text-black">Bio</h2>
-                    </div>
-                    <p className="text-gray-700 leading-relaxed whitespace-pre-line">
-                        {mockUserProfile.bio}
-                    </p>
-                </section>
+                {bio && (
+                    <section className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 mb-4 space-y-3">
+                        <div className="flex items-center gap-2">
+                            <div className="w-1 h-6 bg-[#FFF200] rounded-full" />
+                            <h2 className="text-lg font-bold text-black">Bio</h2>
+                        </div>
+                        <p className="text-gray-700 leading-relaxed whitespace-pre-line">
+                            {bio}
+                        </p>
+                    </section>
+                )}
 
                 {/* Section Objectif */}
-                <section className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 mb-4 space-y-3">
-                    <div className="flex items-center gap-2">
-                        <div className="w-1 h-6 bg-[#FFF200] rounded-full" />
-                        <h2 className="text-lg font-bold text-black">Objectif</h2>
-                    </div>
-                    <p className="text-gray-700 leading-relaxed">
-                        {mockUserProfile.objective}
-                    </p>
-                </section>
+                {objective && (
+                    <section className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 mb-4 space-y-3">
+                        <div className="flex items-center gap-2">
+                            <div className="w-1 h-6 bg-[#FFF200] rounded-full" />
+                            <h2 className="text-lg font-bold text-black">Objectif</h2>
+                        </div>
+                        <p className="text-gray-700 leading-relaxed">
+                            {objective}
+                        </p>
+                    </section>
+                )}
 
                 {/* Statistiques détaillées */}
                 <section className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 mb-4 space-y-4">
@@ -136,16 +206,18 @@ export default function ProfilePage() {
                     <div className="space-y-3">
                         <div className="flex items-center justify-between py-2 border-b border-gray-100">
                             <span className="text-gray-600">Règles créées</span>
-                            <span className="font-bold text-black">{mockUserProfile.stats.rulesCreated}</span>
+                            <span className="font-bold text-black">{stats.rulesCreated}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-gray-100">
                             <span className="text-gray-600">Votes participés</span>
-                            <span className="font-bold text-black">{mockUserProfile.stats.votesParticipated}</span>
+                            <span className="font-bold text-black">{stats.votesParticipated}</span>
                         </div>
-                        <div className="flex items-center justify-between py-2">
-                            <span className="text-gray-600">Membre depuis</span>
-                            <span className="font-bold text-black">{mockUserProfile.joinedDate}</span>
-                        </div>
+                        {joinedDate && (
+                            <div className="flex items-center justify-between py-2">
+                                <span className="text-gray-600">Membre depuis</span>
+                                <span className="font-bold text-black">{joinedDate}</span>
+                            </div>
+                        )}
                     </div>
                 </section>
 

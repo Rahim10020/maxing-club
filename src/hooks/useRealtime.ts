@@ -21,24 +21,19 @@ interface UseRealtimeOptions {
     filter?: string
 }
 
+type PostgresChangesConfig = {
+    event: RealtimeEvent
+    schema: string
+    table: string
+    filter?: string
+}
+
 /**
  * Hook générique pour écouter les changements en temps réel sur une table Supabase
- * 
- * @param table - Nom de la table à écouter
- * @param callback - Fonction appelée lors d'un changement
- * @param options - Options de configuration
- * 
- * @example
- * ```tsx
- * useRealtimeTable('proposals', (payload) => {
- *   console.log('Changement:', payload)
- *   // Rafraîchir les données
- * }, { event: 'INSERT' })
- * ```
  */
 export function useRealtimeTable(
     table: string,
-    callback: (payload: any) => void,
+    callback: (payload: unknown) => void,
     options: UseRealtimeOptions = {}
 ) {
     const channelRef = useRef<RealtimeChannel | null>(null)
@@ -49,29 +44,22 @@ export function useRealtimeTable(
         callbackRef.current = callback
     }, [callback])
 
-    useEffect(() => {
-        const {
-            event = '*',
-            schema = 'public',
-            filter
-        } = options
+    const event = options.event ?? '*'
+    const schema = options.schema ?? 'public'
+    const filter = options.filter
 
+    useEffect(() => {
         // Nom unique du channel
         const channelName = `${table}-changes-${Date.now()}`
 
         // Créer le channel Realtime
         const channel = supabase.channel(channelName)
 
-        // Configuration de l'écoute
-        const config: any = {
+        const config: PostgresChangesConfig = {
             event,
             schema,
-            table
-        }
-
-        // Ajouter le filtre si présent
-        if (filter) {
-            config.filter = filter
+            table,
+            ...(filter ? { filter } : {})
         }
 
         // S'abonner aux changements
@@ -101,26 +89,15 @@ export function useRealtimeTable(
                 channelRef.current = null
             }
         }
-    }, [table, options.event, options.schema, options.filter])
+    }, [table, event, schema, filter])
 }
 
 /**
  * Hook pour écouter plusieurs tables en même temps
- * 
- * @param tables - Tableau de noms de tables à écouter
- * @param callback - Fonction appelée lors d'un changement (reçoit le nom de la table en plus)
- * @param options - Options de configuration
- * 
- * @example
- * ```tsx
- * useRealtimeTables(['proposals', 'votes'], (table, payload) => {
- *   console.log(`Changement dans ${table}:`, payload)
- * })
- * ```
  */
 export function useRealtimeTables(
     tables: string[],
-    callback: (table: string, payload: any) => void,
+    callback: (table: string, payload: unknown) => void,
     options: UseRealtimeOptions = {}
 ) {
     const channelsRef = useRef<RealtimeChannel[]>([])
@@ -130,22 +107,22 @@ export function useRealtimeTables(
         callbackRef.current = callback
     }, [callback])
 
-    useEffect(() => {
-        const {
-            event = '*',
-            schema = 'public'
-        } = options
+    const event = options.event ?? '*'
+    const schema = options.schema ?? 'public'
+    const filter = options.filter
 
-        // Créer un channel pour chaque table
+    const tablesKey = tables.join(',')
+
+    useEffect(() => {
         const channels = tables.map((table) => {
             const channelName = `${table}-changes-${Date.now()}`
             const channel = supabase.channel(channelName)
 
-            // Supabase peut typer `table` comme un union de tables connues (via Database),
-            // donc on utilise un config "loose" comme dans useRealtimeTable.
-            const config: any = { event, schema, table }
-            if (options.filter) {
-                config.filter = options.filter
+            const config: PostgresChangesConfig = {
+                event,
+                schema,
+                table,
+                ...(filter ? { filter } : {})
             }
 
             channel
@@ -170,27 +147,16 @@ export function useRealtimeTables(
             })
             channelsRef.current = []
         }
-    }, [tables.join(','), options.event, options.schema])
+    }, [tables, tablesKey, event, schema, filter])
 }
 
 /**
  * Hook pour écouter les changements sur une ligne spécifique
- * 
- * @param table - Nom de la table
- * @param id - ID de la ligne à écouter
- * @param callback - Fonction appelée lors d'un changement
- * 
- * @example
- * ```tsx
- * useRealtimeRow('proposals', proposalId, (payload) => {
- *   console.log('Proposition mise à jour:', payload.new)
- * })
- * ```
  */
 export function useRealtimeRow(
     table: string,
     id: string | null | undefined,
-    callback: (payload: any) => void
+    callback: (payload: unknown) => void
 ) {
     useRealtimeTable(
         table,

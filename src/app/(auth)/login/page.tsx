@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { TextInput, PrimaryButton } from '@/components/ui'
+import { PrimaryButton } from '@/components/ui'
 import { supabase } from '@/lib/supabase/client'
 
 // Schéma de validation avec Zod
@@ -163,7 +163,7 @@ export default function LoginPage() {
                                 href="/register"
                                 className="text-black font-semibold underline"
                             >
-                                S'inscrire
+                                S&apos;inscrire
                             </Link>
                         </p>
                     </div>

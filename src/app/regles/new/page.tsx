@@ -159,10 +159,10 @@ export default function NewRulePage() {
                     )}
                 </div>
 
-                {/* Section Impact sur l'Aura */}
+                {/* Section Impact sur l&apos;Aura */}
                 <div className="space-y-3">
                     <label className="block text-sm font-semibold text-gray-700">
-                        Impact sur l'Aura
+                        Impact sur l&apos;Aura
                     </label>
                     <div className="flex justify-center">
                         <ImpactToggle

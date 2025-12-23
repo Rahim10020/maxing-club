@@ -193,7 +193,11 @@ export async function getAuraHistory(): Promise<AuraHistoryWithUser[]> {
     }
 
     // Transformer les données pour avoir username et avatar_url au premier niveau
-    const transformed = data?.map((item: any) => ({
+    type AuraHistoryRow = AuraHistory & {
+        profiles?: { username?: string | null; avatar_url?: string | null } | null
+    }
+
+    const transformed = (data as unknown as AuraHistoryRow[] | null)?.map((item) => ({
         ...item,
         username: item.profiles?.username || 'Utilisateur inconnu',
         avatar_url: item.profiles?.avatar_url || null
@@ -589,4 +593,94 @@ export async function countPendingVotesForUser(userId: string): Promise<number> 
     const pendingVotesCount = votableProposals.filter(p => !votedProposalIds.has(p.id)).length
 
     return pendingVotesCount
+}
+/**
+ * Statistiques affichées sur la page Profil
+ *
+ * Important: aucune donnée n'est mockée; si une requête échoue, on renvoie 0.
+ */
+export async function getProfileStats(userId: string): Promise<{
+    totalActions: number
+    positiveActions: number
+    negativeActions: number
+    rulesCreated: number
+    votesParticipated: number
+}> {
+    type CountQueryResponse = { count: number | null; error: unknown }
+
+    const safeCount = async (query: PromiseLike<CountQueryResponse>): Promise<number> => {
+        try {
+            const { count, error } = await query
+            if (error) return 0
+            return count ?? 0
+        } catch {
+            return 0
+        }
+    }
+
+    const totalActions = await safeCount(
+        supabase
+            .from('aura_history')
+            .select('*', { count: 'exact', head: true })
+            .eq('user_id', userId) as unknown as PromiseLike<CountQueryResponse>
+    )
+
+    const positiveActions = await safeCount(
+        supabase
+            .from('aura_history')
+            .select('*', { count: 'exact', head: true })
+            .eq('user_id', userId)
+            .gt('change_value', 0) as unknown as PromiseLike<CountQueryResponse>
+    )
+
+    const negativeActions = await safeCount(
+        supabase
+            .from('aura_history')
+            .select('*', { count: 'exact', head: true })
+            .eq('user_id', userId)
+            .lt('change_value', 0) as unknown as PromiseLike<CountQueryResponse>
+    )
+
+    const rulesCreated = await safeCount(
+        supabase
+            .from('rules')
+            .select('*', { count: 'exact', head: true })
+            .eq('created_by', userId) as unknown as PromiseLike<CountQueryResponse>
+    )
+
+    const votesParticipated = await safeCount(
+        supabase
+            .from('votes')
+            .select('*', { count: 'exact', head: true })
+            .eq('voter_id', userId) as unknown as PromiseLike<CountQueryResponse>
+    )
+
+    return {
+        totalActions,
+        positiveActions,
+        negativeActions,
+        rulesCreated,
+        votesParticipated
+    }
+}
+
+/**
+ * Récupère le rang (classement général) d'un utilisateur.
+ */
+export async function getUserGeneralRank(userId: string): Promise<number | null> {
+    const { data, error } = await supabase
+        .from('leaderboard_general')
+        .select('rank')
+        .eq('id', userId)
+        .single()
+
+    if (error || !data) return null
+
+    const row: unknown = data
+    if (row && typeof row == 'object' && 'rank' in row) {
+        const rank = (row as { rank: unknown }).rank
+        return typeof rank === 'number' ? rank : null
+    }
+
+    return null
 }

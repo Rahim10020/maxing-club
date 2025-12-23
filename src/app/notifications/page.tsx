@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { usePendingProposals, useResolvedProposals } from '@/hooks/useProposalsAndRules'
 import { hasUserVoted } from '@/lib/supabase/queries'
 import { useVote } from '@/hooks/useVote'
+import type { ProposalWithStats } from '@/types/supabase'
 
 // Fonction utilitaire pour formater la date
 function formatTimestamp(isoDate: string): string {
@@ -26,7 +27,7 @@ function formatTimestamp(isoDate: string): string {
 }
 
 // Composant pour une ProposalCard avec gestion du vote
-function VotableProposalCard({ proposal, userId }: { proposal: any; userId: string | null }) {
+function VotableProposalCard({ proposal, userId }: { proposal: ProposalWithStats; userId: string | null }) {
     const [hasVoted, setHasVoted] = useState(false)
     const [isVoting, setIsVoting] = useState(false)
     const { vote } = useVote(proposal.id, userId)
@@ -66,7 +67,7 @@ function VotableProposalCard({ proposal, userId }: { proposal: any; userId: stri
 
     return (
         <ProposalCard
-            avatarUrl={proposal.target_avatar || proposal.proposer_avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200'}
+            avatarUrl={proposal.target_avatar || proposal.proposer_avatar || '/icons/user.svg'}
             username={proposal.target_username || proposal.new_rule_name || 'Membre'}
             timestamp={formatTimestamp(proposal.created_at)}
             type={getType()}
@@ -159,7 +160,7 @@ export default function NotificationsPage() {
                             ) : (
                                 <ProposalCard
                                     key={proposal.id}
-                                    avatarUrl={proposal.target_avatar || proposal.proposer_avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200'}
+                                    avatarUrl={proposal.target_avatar || proposal.proposer_avatar || '/icons/user.svg'}
                                     username={proposal.target_username || proposal.new_rule_name || 'Membre'}
                                     timestamp={formatTimestamp(proposal.created_at)}
                                     type={proposal.type === 'aura_change' ? 'aura' : proposal.type === 'new_rule' ? 'rule' : 'other'}
