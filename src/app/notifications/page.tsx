@@ -142,8 +142,8 @@ export default function NotificationsPage() {
                     <div className="bg-white/50 rounded-xl p-8 text-center border border-gray-200">
                         <p className="text-gray-500">
                             {activeTab === 0
-                                ? '✨ Aucune proposition en attente'
-                                : '📋 Aucun historique pour le moment'
+                                ? 'Aucune proposition en attente'
+                                : 'Aucun historique pour le moment'
                             }
                         </p>
                     </div>
