@@ -19,10 +19,10 @@ const navItems: NavItem[] = [
         href: '/'
     },
     {
-        id: 'classement',
-        label: 'Classement',
-        icon: '/icons/stats.svg',
-        href: '/classement'
+        id: 'history',
+        label: 'Historique',
+        icon: '/icons/history.svg',
+        href: '/historique'
     },
     {
         id: 'profile',
