@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { RealtimeChannel } from '@supabase/supabase-js'
+import { RealtimeChannel, RealtimePostgresChangesPayload } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase/client'
 
 type RealtimeEvent = 'INSERT' | 'UPDATE' | 'DELETE' | '*'
@@ -31,9 +31,9 @@ type PostgresChangesConfig = {
 /**
  * Hook générique pour écouter les changements en temps réel sur une table Supabase
  */
-export function useRealtimeTable(
+export function useRealtimeTable<T extends Record<string, unknown> = Record<string, unknown>>(
     table: string,
-    callback: (payload: unknown) => void,
+    callback: (payload: RealtimePostgresChangesPayload<T>) => void,
     options: UseRealtimeOptions = {}
 ) {
     const channelRef = useRef<RealtimeChannel | null>(null)
@@ -64,18 +64,22 @@ export function useRealtimeTable(
 
         // S'abonner aux changements
         channel
-            .on('postgres_changes', config, (payload) => {
-                callbackRef.current(payload)
-            })
+            .on(
+                'postgres_changes' as const,
+                config as Parameters<typeof channel.on>[1],
+                (payload: RealtimePostgresChangesPayload<T>) => {
+                    callbackRef.current(payload)
+                }
+            )
             .subscribe((status) => {
                 if (status === 'SUBSCRIBED') {
-                    console.log(`✅ Abonné au Realtime sur ${table}`)
+                    console.log(`[OK] Abonne au Realtime sur ${table}`)
                 }
                 if (status === 'CHANNEL_ERROR') {
-                    console.error(`❌ Erreur d'abonnement Realtime sur ${table}`)
+                    console.error(`[ERREUR] Erreur d'abonnement Realtime sur ${table}`)
                 }
                 if (status === 'TIMED_OUT') {
-                    console.error(`⏱️ Timeout d'abonnement Realtime sur ${table}`)
+                    console.error(`[TIMEOUT] Timeout d'abonnement Realtime sur ${table}`)
                 }
             })
 
@@ -84,7 +88,7 @@ export function useRealtimeTable(
         // Cleanup : se désabonner lors du démontage
         return () => {
             if (channelRef.current) {
-                console.log(`🔌 Désabonnement du Realtime sur ${table}`)
+                console.log(`[DECONNEXION] Desabonnement du Realtime sur ${table}`)
                 supabase.removeChannel(channelRef.current)
                 channelRef.current = null
             }
@@ -126,12 +130,16 @@ export function useRealtimeTables(
             }
 
             channel
-                .on('postgres_changes', config, (payload) => {
-                    callbackRef.current(table, payload)
-                })
+                .on(
+                    'postgres_changes' as const,
+                    config as Parameters<typeof channel.on>[1],
+                    (payload: unknown) => {
+                        callbackRef.current(table, payload)
+                    }
+                )
                 .subscribe((status) => {
                     if (status === 'SUBSCRIBED') {
-                        console.log(`✅ Abonné au Realtime sur ${table}`)
+                        console.log(`[OK] Abonne au Realtime sur ${table}`)
                     }
                 })
 

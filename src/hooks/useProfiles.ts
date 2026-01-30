@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { getProfiles, getLeaderboardGeneral, getLeaderboardMonthly } from '@/lib/supabase/queries'
 import { useRealtimeTable } from './useRealtime'
 import type { Profile, LeaderboardEntry } from '@/types/supabase'
+import { supabase } from '@/lib/supabase/client'
 
 /**
  * Hook pour récupérer les profils avec mise à jour en temps réel
@@ -22,8 +23,17 @@ export function useProfiles() {
             setProfiles(data)
             setError(null)
         } catch (err) {
-            console.error('Erreur lors de la récupération des profils:', err)
-            setError('Impossible de charger les profils')
+            const errorMessage = err instanceof Error
+                ? err.message
+                : typeof err === 'object' && err !== null
+                    ? JSON.stringify(err)
+                    : String(err)
+
+            console.error('Erreur lors de la récupération des profils:', {
+                error: err,
+                message: errorMessage
+            })
+            setError(`Impossible de charger les profils: ${errorMessage}`)
         } finally {
             setLoading(false)
         }
@@ -73,8 +83,19 @@ export function useLeaderboard(type: 'general' | 'monthly' = 'monthly') {
             setLeaderboard(data)
             setError(null)
         } catch (err) {
-            console.error('Erreur lors de la récupération du classement:', err)
-            setError('Impossible de charger le classement')
+            // Extract meaningful error information
+            const errorMessage = err instanceof Error
+                ? err.message
+                : typeof err === 'object' && err !== null
+                    ? JSON.stringify(err)
+                    : String(err)
+
+            console.error('Erreur lors de la récupération du classement:', {
+                error: err,
+                message: errorMessage,
+                type: type
+            })
+            setError(`Impossible de charger le classement: ${errorMessage}`)
         } finally {
             setLoading(false)
         }
@@ -149,6 +170,3 @@ export function useProfile(userId: string | null | undefined) {
 
     return { profile, loading, error, refresh: fetchProfile }
 }
-
-// Import nécessaire pour useProfile
-import { supabase } from '@/lib/supabase/client'
